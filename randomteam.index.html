@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EXSIM RANDOM TEAM ASSIGNMENT</title>
+<style>
+  body { font-family: Arial; display:flex; flex-direction:column; align-items:center; margin-top:50px; }
+  input, button { padding:8px; font-size:16px; margin-top:5px; }
+  #result { margin-top:15px; font-weight:bold; font-size:20px; }
+  ul { list-style:none; padding-left:0; }
+  li { margin-bottom:5px; }
+</style>
+
+<!-- Firebase SDK -->
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
+<script>
+// Firebase 配置（用你提供的最新配置）
+const firebaseConfig = {
+  apiKey: "AIzaSyCzvGT4t-Q0cFDvdXwbbtUmW00caDPzJn4",
+  authDomain: "random-team-69960.firebaseapp.com",
+  databaseURL: "https://random-team-69960-default-rtdb.firebaseio.com",
+  projectId: "random-team-69960",
+  storageBucket: "random-team-69960.firebasestorage.app",
+  messagingSenderId: "246355103264",
+  appId: "1:246355103264:web:99bdf1ede6937e31e13645",
+  measurementId: "G-K5HCHD7ENY"
+};
+
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+const teams = ["Team A", "Team B", "Team C"];
+
+// 初始化数据库
+function initTeams() {
+  db.ref('teams').once('value').then(snapshot => {
+    if (!snapshot.exists()) {
+      db.ref('teams').set({ "Team A": [], "Team B": [], "Team C": [] });
+    }
+    setupListener();
+  });
+}
+
+// 实时监听团队数据
+function setupListener() {
+  db.ref('teams').on('value', snapshot => {
+    const teamMembers = snapshot.val() || { "Team A": [], "Team B": [], "Team C": [] };
+    let html = "<ul>";
+    teams.forEach(team => {
+      teamMembers[team].forEach((name, index) => {
+        html += `<li>${name} → ${team} <button onclick="removeMember('${team}', ${index})">Remove</button></li>`;
+      });
+    });
+    html += "</ul>";
+    document.getElementById("master").innerHTML = html;
+  });
+}
+
+// 分配成员
+function assignTeam() {
+  const name = document.getElementById("username").value.trim();
+  if (!name) { alert("Enter your name"); return; }
+
+  db.ref('teams').transaction(teamMembers => {
+    if (!teamMembers) teamMembers = { "Team A": [], "Team B": [], "Team C": [] };
+    const available = teams.filter(t => teamMembers[t].length < 6);
+    if (available.length === 0) return; // 全部满员
+    const team = available[Math.floor(Math.random() * available.length)];
+    teamMembers[team].push(name);
+    return teamMembers;
+  }, (error, committed, snapshot) => {
+    if (error) {
+      console.error("Transaction failed:", error);
+      alert("Error assigning team: " + error);
+    } else if (!committed) {
+      document.getElementById("result").innerText = "All teams full!";
+    } else {
+      const assignedTeam = teams.find(t => snapshot.val()[t].includes(name));
+      document.getElementById("result").innerText = `${name} assigned to ${assignedTeam}`;
+      document.getElementById("username").value = "";
+    }
+  });
+}
+
+// 删除成员
+function removeMember(team, index) {
+  const pwd = prompt("Enter password:");
+  if (pwd !== "1234") { alert("Wrong password"); return; }
+  db.ref('teams').get().then(snapshot => {
+    let teamMembers = snapshot.val() || { "Team A": [], "Team B": [], "Team C": [] };
+    teamMembers[team].splice(index, 1);
+    db.ref('teams').set(teamMembers);
+  });
+}
+
+window.onload = initTeams;
+</script>
+</head>
+<body>
+<h1>EXSIM RANDOM TEAM ASSIGNMENT</h1>
+<input id="username" placeholder="Enter your name">
+<button onclick="assignTeam()">Assign to team</button>
+<div id="result"></div>
+
+<h2>Team List</h2>
+<div id="master"></div>
+</body>
+</html>
